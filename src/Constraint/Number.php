@@ -16,6 +16,8 @@ class Number extends AbstractConstraint implements ConstraintInterface
 
     public function validate(mixed $input): bool
     {
+        $this->errorCode = null;
+
         if (!is_numeric($input)) {
             $this->errorCode = self::ERROR_NOT_NUMERIC;
 

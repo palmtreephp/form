@@ -50,4 +50,27 @@ class LengthConstraintTest extends TestCase
         $this->assertFalse($number->validate(11));
         $this->assertSame('This value must be less than or equal to 10', $number->getErrorMessage());
     }
+
+    public function testLengthErrorReflectsOnlyTheCurrentInput(): void
+    {
+        $length = new Length(['min' => 2]);
+        $this->assertFalse($length->validate('a'));
+        $this->assertSame(Length::ERROR_TOO_SMALL, $length->getErrorCode());
+
+        $this->assertFalse($length->validate([]));
+        $this->assertSame('Invalid string length', $length->getErrorMessage());
+
+        $this->assertFalse($length->validate('a'));
+        $this->assertTrue($length->validate('ab'));
+        $this->assertNull($length->getErrorCode());
+    }
+
+    public function testNumberErrorClearsAfterCorrection(): void
+    {
+        $number = new Number(['max' => 10]);
+        $this->assertFalse($number->validate(11));
+        $this->assertSame(Number::ERROR_TOO_LARGE, $number->getErrorCode());
+        $this->assertTrue($number->validate(10));
+        $this->assertNull($number->getErrorCode());
+    }
 }
