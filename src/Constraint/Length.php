@@ -15,6 +15,8 @@ class Length extends AbstractConstraint implements ConstraintInterface
 
     public function validate(mixed $input): bool
     {
+        $this->errorCode = null;
+
         if ($input !== null && !\is_scalar($input)) {
             return false;
         }
