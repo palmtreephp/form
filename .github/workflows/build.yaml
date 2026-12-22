@@ -4,42 +4,47 @@ on:
   push:
     branches: [ master ]
   pull_request:
-    branches: [ master ]
 
 jobs:
   run:
+    name: PHP ${{ matrix.php-versions }} (Symfony ${{ matrix.symfony-versions }})
     runs-on: 'ubuntu-24.04'
     strategy:
+      fail-fast: false
       matrix:
         php-versions: [ '8.3', '8.4', '8.5' ]
-        symfony-versions: [ '6.4', '7.4', '8.1' ]
+        symfony-versions: [ '6.4', '7.4', '8.2' ]
         exclude:
           - php-versions: '8.3'
-            symfony-versions: '8.1'
+            symfony-versions: '8.2'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Declare variables
-        id: vars
-        run: echo "composer_cache_dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+        uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-versions }}
+          coverage: none
           tools: cs2pr
 
-      - name: Lint PHP
-        run: find -L src -type f -name '*.php' -print0 | xargs -0 -n 1 -P $(nproc) php -l
+      - name: Declare variables
+        id: vars
+        run: echo "composer_cache_dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache composer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.vars.outputs.composer_cache_dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-composer-symfony${{ matrix.symfony-versions }}-${{ hashFiles('composer.json') }}
           restore-keys: |
-            ${{ runner.os }}-composer-
+            ${{ runner.os }}-composer-symfony${{ matrix.symfony-versions }}-
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: Lint PHP
+        run: find -L src -type f -name '*.php' -print0 | xargs -0 -n 500 -P $(nproc) php -l
 
       - name: Install Symfony Flex
         run: |
@@ -50,9 +55,9 @@ jobs:
         run: composer config extra.symfony.require "${{ matrix.symfony-versions }}.*"
 
       - name: Install dependencies
-        run: composer update --no-interaction
+        run: composer update --prefer-dist --no-interaction --no-ansi
 
-      - name: Validate coding standards
+      - name: PHP-CS-Fixer
         if: matrix.php-versions == '8.3' && matrix.symfony-versions == '6.4'
         run: php vendor/bin/php-cs-fixer fix -vvv --dry-run --using-cache=no --format=checkstyle | cs2pr
 
@@ -63,10 +68,10 @@ jobs:
         run: php vendor/bin/phpunit --do-not-cache-result
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         if: matrix.php-versions == '8.3' && matrix.symfony-versions == '6.4'
         with:
-          node-version: '20.x'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install npm dependencies
@@ -80,3 +85,17 @@ jobs:
       - name: Typescript
         if: matrix.php-versions == '8.3' && matrix.symfony-versions == '6.4'
         run: npm run type-check
+
+  # The only check branch protection needs to require, so the matrix can change without updating it.
+  ci-success:
+    name: CI Success
+    # A skipped job counts as passing, so this has to run even when the jobs it needs fail.
+    if: always()
+    needs: [ run ]
+    runs-on: 'ubuntu-24.04'
+    permissions: {}
+    steps:
+      - name: Check that every job succeeded
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.run.result }}
