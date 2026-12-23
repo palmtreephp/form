@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## v6.5.1 - 2026-12-23
+
+* Fixed the `Length` and `Number` constraints keeping the error from a previous validation. A reused constraint instance could report an earlier
+  value's error message for a later one.
+
 ## v6.5.0 - 2026-09-24
 
 This release fixes several security issues. All users should upgrade.
