@@ -13,6 +13,11 @@ This release replaces array configuration of forms with a fluent interface. See 
 * **BC break:** HTML5 validation is disabled by default. Call `htmlValidation()` to enable it.
 * Removed the `palmtree/argparser` dependency. Field type and constraint options are still passed as arrays.
 
+## v6.5.1 - 2026-12-23
+
+* Fixed the `Length` and `Number` constraints keeping the error from a previous validation. A reused constraint instance could report an earlier
+  value's error message for a later one.
+
 ## v6.5.0 - 2026-09-24
 
 This release fixes several security issues. All users should upgrade.
